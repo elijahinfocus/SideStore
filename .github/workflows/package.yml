@@ -20,8 +20,8 @@ jobs:
           set -euxo pipefail
           brew install ldid
           curl -fsSL -o base.ipa https://github.com/LiveContainer/LiveContainer/releases/download/nightly/LiveContainer%2BSideStore.ipa
-          curl -fsSL -o dylibify https://github.com/LiveContainer/dylibify/releases/download/1.0/dylibify
-          chmod +x dylibify
+          curl -fsSL -o dylibify.m https://raw.githubusercontent.com/LiveContainer/dylibify/HEAD/main.m
+          clang dylibify.m -framework Foundation -fobjc-arc -o dylibify
           curl -fsSL -o widget.xml https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/.github/sidelc/LiveWidgetExtension_adhoc.xml
           unzip -q base.ipa -d out
           unzip -q SideStore.ipa -d ss

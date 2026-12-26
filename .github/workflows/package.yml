@@ -1,0 +1,55 @@
+name: Package LiveContainer+SideStore
+on:
+  push:
+    branches: [package]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: macos-26-intel
+    steps:
+      - name: Get the fixed SideStore build
+        uses: actions/download-artifact@v4
+        with:
+          name: SideStore-ipa
+          run-id: 51987389156
+          github-token: ${{ github.token }}
+      - name: Swap it into the LiveContainer nightly
+        run: |
+          set -euxo pipefail
+          brew install ldid
+          curl -fsSL -o base.ipa https://github.com/LiveContainer/LiveContainer/releases/download/nightly/LiveContainer%2BSideStore.ipa
+          curl -fsSL -o dylibify https://github.com/LiveContainer/dylibify/releases/download/1.0/dylibify
+          chmod +x dylibify
+          curl -fsSL -o widget.xml https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/.github/sidelc/LiveWidgetExtension_adhoc.xml
+          unzip -q base.ipa -d out
+          unzip -q SideStore.ipa -d ss
+          APP=out/Payload/LiveContainer.app
+          FW=$APP/Frameworks/SideStoreApp.framework
+          cp $FW/LCAppInfo.plist .
+          rm -rf $FW
+          mv ss/Payload/SideStore.app $FW
+          ./dylibify $FW/SideStore $FW/SideStore.dylib
+          mv $FW/SideStore.dylib $FW/SideStore
+          ldid -S"" $FW/SideStore
+          cp LCAppInfo.plist $FW/
+          cp $FW/Intents.intentdefinition $FW/ViewApp.intentdefinition $APP/
+          rm -rf $APP/Metadata.appintents
+          cp -r $FW/Metadata.appintents $APP/Metadata.appintents
+          sed -i '' 's/9SideStore20RefreshAllAppsIntentV/16SideStoreSupport20RefreshAllAppsIntentV/g; s/9SideStore26RefreshAllAppsWidgetIntentV/16SideStoreSupport26RefreshAllAppsWidgetIntentV/g' $APP/Metadata.appintents/extract.actionsdata
+          W=$APP/PlugIns/LiveWidgetExtension.appex
+          rm -rf $W
+          mv $FW/PlugIns/AltWidgetExtension.appex $W
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.kdt.livecontainer.LiveWidget" $W/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable LiveWidgetExtension" $W/Info.plist
+          mv $W/AltWidgetExtension $W/LiveWidgetExtension
+          find $FW $W -type d -name _CodeSignature -prune -exec rm -r {} +
+          ldid -Swidget.xml $W/LiveWidgetExtension
+          grep -a -c 'X-Apple-Client-App-Name' $FW/SideStore
+          (cd out && zip -qry ../LiveContainer+SideStore-fixed.ipa Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixed-ipa
+          path: LiveContainer+SideStore-fixed.ipa
+          if-no-files-found: error

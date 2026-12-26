@@ -1,0 +1,39 @@
+diff --git a/Sources/DeveloperPortal/Authentication.swift b/Sources/DeveloperPortal/Authentication.swift
+index 0b8e0f2..fb24edb 100644
+--- a/Sources/DeveloperPortal/Authentication.swift
++++ b/Sources/DeveloperPortal/Authentication.swift
+@@ -302,13 +302,21 @@ public extension DeveloperPortal {
+         return AuthSession(account: account, session: session)
+     }
+ 
++    private func namingClientApp(_ parameters: [String: any Sendable]) -> [String: any Sendable] {
++        guard var cpd = parameters["cpd"] as? [String: any Sendable] else { return parameters }
++        cpd["capp"] = "SideStore"
++        var named = parameters
++        named["cpd"] = cpd
++        return named
++    }
++
+     func sendAuthenticationRequest(parameters requestParameters: [String: any Sendable], anisetteData: AnisetteData) async throws -> [String: any Sendable] {
+         let requestURL = Constants.URLs.grandSlamAuth
+         let h = customHeaders
+ 
+         let parameters: [String: any Sendable] = [
+             "Header": ["Version": h.grandSlam.headerVersion],
+-            "Request": requestParameters
++            "Request": namingClientApp(requestParameters)
+         ]
+ 
+         let plistData = try PropertyListSerialization.data(fromPropertyList: parameters, format: .xml, options: 0)
+@@ -322,7 +330,10 @@ public extension DeveloperPortal {
+             "X-MMe-Client-Info": anisetteData.clientInfo,
+             "Accept": "*/*",
+             "User-Agent": h.grandSlam.userAgent,
+-            "Connection": "close"
++            "Connection": "close",
++            // Apple answers -20970 when the request does not name the app
++            "X-Apple-Client-App-Name": "SideStore",
++            "X-Apple-I-Client-Bundle-Id": "com.SideStore.SideStore"
+         ]
+         headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
+ 
